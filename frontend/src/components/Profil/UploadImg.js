@@ -1,74 +1,56 @@
 import React, { useState } from "react";
-import { useDispatch, useSelector } from "react-redux";
-import { uploadPicture } from "../../actions/user.actions";
+import { useDispatch } from "react-redux";
+import { updatePicture } from "../../store/sessionSlice";
 
+const ACCEPTED_TYPES = ["image/jpeg", "image/png", "image/webp"];
+const MAX_SIZE = 5 * 1024 * 1024; // 5 Mo, comme l'API
+
+/** Changement de la photo de profil, avec aperçu avant l'envoi. */
 const UploadImg = () => {
   const [file, setFile] = useState(null);
-  const [isLoading, setIsLoading] = useState(false);
   const [previewImage, setPreviewImage] = useState(null);
+  const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState("");
   const dispatch = useDispatch();
-  const userData = useSelector((state) => state.userReducer.user);
-  const error = useSelector((state) => state.userReducer.error);
 
   const handleFileChange = (e) => {
     const selectedFile = e.target.files[0];
-    if (selectedFile) {
-      if (!["image/jpeg", "image/jpg", "image/png"].includes(selectedFile.type)) {
-        alert("Format de fichier non autorisé. Utilisez JPG, JPEG ou PNG.");
-        return;
-      }
-      
-      if (selectedFile.size > 500000) {
-        alert("L'image est trop volumineuse (max: 500KB)");
-        return;
-      }
-      
-      setFile(selectedFile);
-      
-      const reader = new FileReader();
-      reader.onload = (e) => {
-        setPreviewImage(e.target.result);
-      };
-      reader.readAsDataURL(selectedFile);
+    setError("");
+    if (!selectedFile) return;
+
+    // Vérifications rapides côté navigateur ; l'API revérifie de toute façon le contenu du fichier.
+    if (!ACCEPTED_TYPES.includes(selectedFile.type)) {
+      setError("Format non autorisé. Utilisez une image JPG, PNG ou WebP.");
+      return;
     }
+    if (selectedFile.size > MAX_SIZE) {
+      setError("L'image est trop lourde (5 Mo maximum).");
+      return;
+    }
+
+    setFile(selectedFile);
+    setPreviewImage(URL.createObjectURL(selectedFile));
   };
 
   const handlePicture = async (e) => {
     e.preventDefault();
-    if (!userData?._id) {
-      console.error("ID utilisateur non disponible");
-      return;
-    }
-    
-    if (!file) {
-      console.error("Aucun fichier sélectionné");
-      return;
-    }
-    
-    setIsLoading(true);
-    
-    const data = new FormData();
-    data.append("name", userData.pseudo);
-    data.append("userId", userData._id);
-    data.append("file", file);
+    if (!file) return;
 
+    setIsLoading(true);
     try {
-      await dispatch(uploadPicture(data, userData._id));
+      await dispatch(updatePicture(file)).unwrap();
       setFile(null);
       setPreviewImage(null);
-      const fileInput = document.getElementById("file");
-      if (fileInput) {
-        fileInput.value = "";
-      }
-    } catch (err) {
-      console.error("Erreur lors de l'upload:", err);
+      e.target.reset();
+    } catch (message) {
+      setError(message);
     } finally {
       setIsLoading(false);
     }
   };
 
   return (
-    <form action="" onSubmit={handlePicture} className="upload-pic">
+    <form onSubmit={handlePicture} className="upload-pic">
       <label htmlFor="file" className="file-label">
         Changer d'image
       </label>
@@ -76,34 +58,35 @@ const UploadImg = () => {
         type="file"
         id="file"
         name="file"
-        accept=".jpg, .jpeg, .png"
+        accept=".jpg, .jpeg, .png, .webp"
         onChange={handleFileChange}
         className="file-input"
       />
-      
+
       {previewImage && (
         <div className="preview-container">
           <h4>Aperçu :</h4>
-          <img 
-            src={previewImage} 
-            alt="Aperçu" 
+          <img
+            src={previewImage}
+            alt="Aperçu"
             className="preview-image"
-            style={{ maxWidth: '200px', maxHeight: '200px' }}
+            style={{ maxWidth: "200px", maxHeight: "200px" }}
           />
         </div>
       )}
-      
+
       {error && (
         <div className="error-container">
-          {error.format && <p className="error">{error.format}</p>}
-          {error.maxSize && <p className="error">{error.maxSize}</p>}
+          <p className="error" role="alert">
+            {error}
+          </p>
         </div>
       )}
-      
-      <input 
-        type="submit" 
-        value={isLoading ? "Envoi en cours..." : "Envoyer"} 
-        disabled={!file || isLoading} 
+
+      <input
+        type="submit"
+        value={isLoading ? "Envoi en cours..." : "Envoyer"}
+        disabled={!file || isLoading}
         className="submit-button"
       />
     </form>

@@ -1,74 +1,93 @@
 import React, { useEffect, useState } from "react";
-import { useSelector } from "react-redux";
-import { isEmpty } from "../Utils";
+import styled from "styled-components";
+import * as usersApi from "../../api/users.api";
+import { avatarOf } from "../Utils";
 import FollowHandler from "./FollowHandler";
 
+/** Suggestions de comptes à suivre (GET /api/users/suggestions). */
 const FriendsHint = () => {
-  const [isLoading, setIsLoading] = useState(true);
-  const [playOnce, setPlayOnce] = useState(true);
-  const [friendsHint, setFriendsHint] = useState([]);
-  const userData = useSelector((state) => state.userReducer);
-  const usersData = useSelector((state) => state.usersReducer);
+  const [suggestions, setSuggestions] = useState(null);
 
   useEffect(() => {
-    const notFriendList = () => {
-      let array = [];
-      usersData.map((user) => {
-        if (user._id !== userData._id && !user.followers.includes(userData._id))
-          return array.push(user._id);
-      });
-      array.sort(() => 0.5 - Math.random());
-      if (window.innerHeight > 780) {
-        array.length = 5;
-      } else if (window.innerHeight > 720) {
-        array.length = 4;
-      } else if (window.innerHeight > 615) {
-        array.length = 3;
-      } else if (window.innerHeight > 540) {
-        array.length = 1;
-      } else {
-        array.length = 0;
-      }
-      setFriendsHint(array);
+    let isActive = true; // évite de modifier l'état si le composant a disparu entre-temps
+    usersApi
+      .getSuggestions()
+      .then((users) => isActive && setSuggestions(users))
+      .catch(() => isActive && setSuggestions([]));
+    return () => {
+      isActive = false;
     };
-
-    if (playOnce && !isEmpty(usersData[0]) && !isEmpty(userData._id)) {
-      notFriendList();
-      setIsLoading(false);
-      setPlayOnce(false);
-    }
-  }, [usersData, userData, playOnce]);
+  }, []);
 
   return (
-    <div className="get-friends-container">
+    <SuggestionsBox>
       <h4>Suggestions</h4>
-      {isLoading ? (
-        <div className="icon">
-          <i className="fas fa-spinner fa-pulse"></i>
-        </div>
-      ) : (
-        <ul>
-          {friendsHint &&
-            friendsHint.map((user) => {
-              for (let i = 0; i < usersData.length; i++) {
-                if (user === usersData[i]._id) {
-                  return (
-                    <li className="user-hint" key={user}>
-                      <img src={usersData[i].picture} alt="user-pic" />
-                      <p>{usersData[i].pseudo}</p>
-                      <FollowHandler
-                        idToFollow={usersData[i]._id}
-                        type={"suggestion"}
-                      />
-                    </li>
-                  );
-                }
-              }
-            })}
-        </ul>
-      )}
-    </div>
+      {suggestions === null && <p className="info">Chargement...</p>}
+      {suggestions?.length === 0 && <p className="info">Aucune suggestion pour le moment</p>}
+      <ul>
+        {suggestions?.map((user) => (
+          <li className="user-hint" key={user.id}>
+            <img src={avatarOf(user)} alt={`Avatar de ${user.pseudo}`} />
+            <p>{user.pseudo}</p>
+            <FollowHandler userId={user.id} />
+          </li>
+        ))}
+      </ul>
+    </SuggestionsBox>
   );
 };
 
 export default FriendsHint;
+
+const SuggestionsBox = styled.div`
+  background: #ffffff;
+  border-radius: 20px;
+  padding: 1.5rem;
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.1);
+  color: #001f3f;
+  font-family: "Inter", sans-serif;
+
+  h4 {
+    margin-bottom: 1rem;
+    font-size: 1.2rem;
+    font-weight: bold;
+    color: #00bfff;
+  }
+
+  .info {
+    font-size: 0.85rem;
+    color: #666;
+  }
+
+  ul {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+  }
+
+  .user-hint {
+    display: flex;
+    align-items: center;
+    gap: 0.8rem;
+    margin-bottom: 0.8rem;
+    background: #f9f9f9;
+    border-radius: 12px;
+    padding: 0.6rem;
+
+    img {
+      width: 40px;
+      height: 40px;
+      border-radius: 12px;
+      object-fit: cover;
+    }
+
+    p {
+      flex: 1;
+      margin: 0;
+      font-size: 0.9rem;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+  }
+`;

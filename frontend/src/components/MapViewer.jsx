@@ -9,8 +9,13 @@ const MapViewer = ({ path, onClose }) => {
   return (
     <Overlay>
       <div className="map-wrapper">
-        <button className="close" onClick={onClose}>X</button>
-        <MapContainer center={path[0]} zoom={13} scrollWheelZoom={false} style={{ height: "300px", width: "100%" }}>
+        <button className="close" onClick={onClose} aria-label="Fermer la carte">X</button>
+        <MapContainer
+          // Cadrage sur le tracé entier (ou sur le point s'il n'y en a qu'un).
+          {...(path.length > 1 ? { bounds: path, boundsOptions: { padding: [20, 20] } } : { center: path[0], zoom: 13 })}
+          scrollWheelZoom={false}
+          style={{ height: "300px", width: "100%" }}
+        >
           <TileLayer
             url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
             attribution="&copy; OpenStreetMap"
@@ -31,6 +36,7 @@ const Overlay = styled.div`
   width: 100%;
   height: 100%;
   background: rgba(0,0,0,0.6);
+  z-index: 2000; /* au-dessus de la barre de navigation */
   display: flex;
   align-items: center;
   justify-content: center;
@@ -54,5 +60,6 @@ const Overlay = styled.div`
     padding: 0.3rem 0.6rem;
     border-radius: 6px;
     cursor: pointer;
+    z-index: 1000; /* au-dessus de la carte Leaflet */
   }
 `;

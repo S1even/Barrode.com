@@ -1,133 +1,137 @@
 import React, { useState } from "react";
 import styled from "styled-components";
-import axios from "axios";
-import BouttonGoogleRegister from "./BouttonGoogleRegister";
+import { useDispatch } from "react-redux";
+import { Link, useNavigate } from "react-router-dom";
+import { register } from "../store/sessionSlice";
 
+const PASSWORD_RULES = "8 caractères minimum, dont une majuscule, une minuscule et un chiffre.";
+
+/** Formulaire d'inscription (page /register). Après l'inscription, l'utilisateur est connecté. */
 const FormRegister = () => {
   const [email, setEmail] = useState("");
   const [pseudo, setPseudo] = useState("");
   const [password, setPassword] = useState("");
   const [controlPassword, setControlPassword] = useState("");
   const [errorMessage, setErrorMessage] = useState("");
-  const [successMessage, setSuccessMessage] = useState("");
+  const [fieldErrors, setFieldErrors] = useState({});
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const navigate = useNavigate();
+  const dispatch = useDispatch();
 
   const handleRegister = async (e) => {
     e.preventDefault();
     setErrorMessage("");
-    setSuccessMessage("");
+    setFieldErrors({});
 
     if (password !== controlPassword) {
-      setErrorMessage("Les mots de passe ne correspondent pas.");
+      setFieldErrors({ controlPassword: "Les mots de passe ne correspondent pas." });
       return;
     }
 
+    setIsSubmitting(true);
     try {
-      const response = await axios.post(
-        `${process.env.REACT_APP_API_URL}api/user/register`,
-        { email, pseudo, password }
-      );
-
-      setSuccessMessage("Inscription réussie ! Vous pouvez maintenant vous connecter.");
-      setEmail("");
-      setPseudo("");
-      setPassword("");
-      setControlPassword("");
+      await dispatch(register({ email, pseudo, password })).unwrap();
+      navigate("/feed");
     } catch (error) {
-      console.error("Erreur lors de l'inscription :", error);
-      setErrorMessage(error.response?.data?.errors?.email || "Une erreur est survenue.");
+      // L'API indique quel champ pose problème (ex. pseudo déjà pris, mot de passe trop faible).
+      setFieldErrors(error.fieldErrors || {});
+      if (!error.fieldErrors || Object.keys(error.fieldErrors).length === 0) {
+        setErrorMessage(error.message);
+      }
+      setIsSubmitting(false);
     }
   };
+
+  /** Message d'erreur sous un champ, relié au champ pour les lecteurs d'écran. */
+  const fieldError = (name) =>
+    fieldErrors[name] && (
+      <p className="field-error" id={`${name}-error`} role="alert">
+        {fieldErrors[name]}
+      </p>
+    );
 
   return (
     <StyledWrapper>
       <div className="form-container">
-        <p className="title">Crée un compte</p>
-        {/* Affichage des messages d'erreur et de succès */}
-        {errorMessage && <p className="error-message">{errorMessage}</p>}
-        {successMessage && <p className="success-message">{successMessage}</p>}
+        <p className="title">Créer un compte</p>
+        {errorMessage && (
+          <p className="error-message" role="alert">
+            {errorMessage}
+          </p>
+        )}
 
         <form className="form" onSubmit={handleRegister}>
-          {/* Champ Email */}
           <div className="input-group">
             <label htmlFor="email">E-mail</label>
             <input
               type="email"
               id="email"
+              autoComplete="email"
               placeholder="Entrez votre email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
+              aria-describedby="email-error"
               required
             />
+            {fieldError("email")}
           </div>
 
-          {/* Champ Pseudo */}
           <div className="input-group">
             <label htmlFor="pseudo">Pseudo</label>
             <input
               type="text"
               id="pseudo"
-              placeholder="Entrez votre pseudo"
+              autoComplete="username"
+              placeholder="3 à 20 caractères, sans espace"
               value={pseudo}
               onChange={(e) => setPseudo(e.target.value)}
+              aria-describedby="pseudo-error"
               required
             />
+            {fieldError("pseudo")}
           </div>
 
-          {/* Champ Mot de Passe */}
           <div className="input-group">
             <label htmlFor="password">Mot de passe</label>
             <input
               type="password"
               id="password"
+              autoComplete="new-password"
               placeholder="Entrez votre mot de passe"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
+              aria-describedby="password-help password-error"
               required
             />
+            <p className="field-help" id="password-help">{PASSWORD_RULES}</p>
+            {fieldError("password")}
           </div>
 
-          {/* Champ Confirmation du Mot de Passe */}
           <div className="input-group">
-            <label htmlFor="password-conf">Confirmer le Mot de Passe</label>
+            <label htmlFor="password-conf">Confirmer le mot de passe</label>
             <input
               type="password"
               id="password-conf"
+              autoComplete="new-password"
               placeholder="Confirmez votre mot de passe"
               value={controlPassword}
               onChange={(e) => setControlPassword(e.target.value)}
+              aria-describedby="controlPassword-error"
               required
             />
+            {fieldError("controlPassword")}
           </div>
 
-          {/* Bouton de Soumission */}
-          <button className="sign" type="submit">
-            Crée un compte
+          <button className="sign" type="submit" disabled={isSubmitting}>
+            {isSubmitting ? "Création..." : "Créer un compte"}
           </button>
         </form>
 
-        {/* Ligne sociale et boutons supplémentaires */}
-        <div className="social-message">
-          <div className="line" />
-          <p className="message">Ou</p>
-          <div className="line" />
-        </div>
-        <div className="social-icons">
-          <button aria-label="Log in with Google" className="icon">
-            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" className="w-5 h-5 fill-current" />
-          </button>
-          <button aria-label="Log in with Twitter" className="icon">
-            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" className="w-5 h-5 fill-current" />
-          </button>
-          <button aria-label="Log in with GitHub" className="icon">
-            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" className="w-5 h-5 fill-current" />
-          </button>
-        </div>
-        <BouttonGoogleRegister />
         <p className="signup">
-          Vous possédez un compte ?{" "}
-          <a rel="noopener noreferrer" href="/login" className="link">
+          Vous possédez un compte ?{" "}
+          <Link to="/login" className="link">
             S'identifier
-          </a>
+          </Link>
         </p>
       </div>
     </StyledWrapper>
@@ -201,45 +205,22 @@ const StyledWrapper = styled.div`
     margin-top: 20px;
   }
 
-  .social-message {
-    display: flex;
-    align-items: center;
-    padding-top: 1rem;
-    justify-content: center;
+  .field-help {
+    margin-top: 4px;
+    font-size: 0.75rem;
+    color: #888;
   }
 
-  .line {
-    height: 1px;
-    flex: 1 1 0%;
-    background-color: #ccc;
+  .field-error,
+  .error-message {
+    margin-top: 4px;
+    font-size: 0.8rem;
+    color: #c62828;
   }
 
-  .social-message .message {
-    padding-left: 0.75rem;
-    padding-right: 0.75rem;
-    font-size: 0.875rem;
-    line-height: 1.25rem;
-    color: #666;
-  }
-
-  .social-icons {
-    display: flex;
-    justify-content: center;
-    margin-top: 1rem;
-  }
-
-  .social-icons .icon {
-    border-radius: 0.125rem;
-    padding: 0.75rem;
-    border: none;
-    background-color: transparent;
-    margin-left: 8px;
-  }
-
-  .social-icons .icon svg {
-    height: 1.25rem;
-    width: 1.25rem;
-    fill: #fff;
+  .error-message {
+    margin-top: 10px;
+    text-align: center;
   }
 
   .signup {
@@ -248,6 +229,15 @@ const StyledWrapper = styled.div`
     line-height: 1rem;
     color: #666;
     margin-top: 1rem;
+  }
+
+  .signup .link {
+    color: #00698f;
+    text-decoration: none;
+  }
+
+  .signup .link:hover {
+    text-decoration: underline;
   }
 
   @media (max-width: 768px) {
@@ -269,9 +259,6 @@ const StyledWrapper = styled.div`
       font-size: 1rem;
     }
 
-    .social-message .message {
-      font-size: 0.75rem;
-    }
 
     .signup {
       font-size: 0.7rem;
@@ -296,9 +283,6 @@ const StyledWrapper = styled.div`
       font-size: 1rem;
     }
 
-    .social-message .message {
-      font-size: 0.75rem;
-    }
 
     .signup {
       font-size: 0.7rem;

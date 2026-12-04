@@ -1,21 +1,20 @@
 import React from "react";
 import { useDispatch } from "react-redux";
-import { deletePost } from "../../actions/post.actions";
+import { deletePost } from "../../store/postsSlice";
+import { clickable } from "../Utils";
 
-const DeleteCard = (props) => {
+/** Icône de suppression d'un post (visible uniquement par son auteur). */
+const DeleteCard = ({ id }) => {
   const dispatch = useDispatch();
 
-  const deleteQuote = () => dispatch(deletePost(props.id));
+  const handleDelete = () => {
+    if (window.confirm("Voulez-vous supprimer ce post ?")) {
+      dispatch(deletePost(id));
+    }
+  };
 
   return (
-    <div
-      onClick={() => {
-        if (window.confirm("Voulez-vous supprimer cet article ?")) {
-          deleteQuote();
-        }
-      }}
-      style={{ cursor: "pointer" }}
-    >
+    <div {...clickable(handleDelete)} aria-label="Supprimer le post" style={{ cursor: "pointer" }}>
       <svg
         xmlns="http://www.w3.org/2000/svg"
         className="icon icon-tabler icon-tabler-trash"

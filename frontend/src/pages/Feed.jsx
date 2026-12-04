@@ -1,36 +1,30 @@
-import React, { useContext } from "react";
+import React from "react";
 import '../styles/feed.css';
-import { useSelector } from "react-redux";
-import { UidContext } from "../components/AppContext";
-import { isEmpty } from "../components/Utils";
 import Navbar from '../components/Navbar';
-import Card from "../components/Post/Card";
-import FriendsHint from "../components/Profil/FriendsHint";
 import NewPostForm from "../components/Post/NewPostFrom";
 import Thread from "../components/Thread";
+import Trends from "../components/Trends";
+import FriendsHint from "../components/Profil/FriendsHint";
+
+// Identifiant de la zone qui défile : le défilement infini du fil s'y accroche.
+const SCROLL_AREA_ID = "feed-scroll-area";
 
 const Feed = () => {
-  const uid = useContext(UidContext);
-  const trendList = useSelector((state) => state.trendingReducer);
-
   return (
     <div className="feed-page">
-      <div className="home-container">
+      <div className="home-container" id={SCROLL_AREA_ID}>
         <Navbar />
         <NewPostForm />
-        <Thread />
-        <ul>
-          {!isEmpty(trendList[0]) && trendList.map((post) => <Card post={post} key={post._id} />)}
-        </ul>
+        <Thread scrollableTarget={SCROLL_AREA_ID} />
       </div>
-      <div className="right-side">
+      <aside className="right-side">
         <div className="right-side-container">
-          {uid && <FriendsHint />}
+          <Trends />
+          <FriendsHint />
         </div>
-      </div>
+      </aside>
     </div>
   );
 };
-
 
 export default Feed;

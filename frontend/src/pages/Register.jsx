@@ -8,7 +8,7 @@ import FormRegister from '../components/FormRegister'
 const Register = () => {
   return (
     <div className="home-container">
-      <img src={Image} alt="Image Headder" className="image-class" />
+      <img src={Image} alt="Barrode" className="image-class" />
       <Cobe />
       <FormRegister />
     </div>

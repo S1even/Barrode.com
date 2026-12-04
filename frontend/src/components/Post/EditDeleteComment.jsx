@@ -1,49 +1,34 @@
-import React, { useContext, useEffect, useState } from "react";
-import { useDispatch, useSelector } from "react-redux";
-import { deleteComment, editComment } from "../../actions/post.actions";
-import { UidContext } from "../AppContext";
+import React, { useState } from "react";
+import { useDispatch } from "react-redux";
 import styled from "styled-components";
+import { deleteComment, editComment } from "../../store/postsSlice";
 
+/** Boutons « Modifier » et « Supprimer » d'un commentaire (affichés à son auteur uniquement). */
 const EditDeleteComment = ({ comment, postId }) => {
-  const [isAuthor, setIsAuthor] = useState(false);
   const [edit, setEdit] = useState(false);
   const [text, setText] = useState(comment.text);
-  const uid = useContext(UidContext);
-  const userData = useSelector((state) => state.userReducer.user);
   const dispatch = useDispatch();
 
-  const handleEdit = (e) => {
+  const handleEdit = async (e) => {
     e.preventDefault();
-
-    if (text) {
-      dispatch(editComment(postId, comment._id, text))
-        .then(() => {
-          setEdit(false);
-        })
-        .catch((err) => console.error("Erreur lors de la modification:", err));
+    if (!text.trim()) return;
+    try {
+      await dispatch(editComment({ postId, commentId: comment.id, text })).unwrap();
+      setEdit(false);
+    } catch (message) {
+      window.alert(message);
     }
   };
 
   const handleDelete = () => {
     if (window.confirm("Voulez-vous supprimer ce commentaire ?")) {
-      dispatch(deleteComment(postId, comment._id))
-        .catch((err) => console.error("Erreur lors de la suppression:", err));
+      dispatch(deleteComment({ postId, commentId: comment.id }));
     }
   };
 
-  useEffect(() => {
-    // Vérifier si l'utilisateur est l'auteur du commentaire
-    const currentUserId = uid || (userData && userData._id);
-    if (currentUserId && currentUserId === comment.commenterId) {
-      setIsAuthor(true);
-    } else {
-      setIsAuthor(false);
-    }
-  }, [uid, userData, comment.commenterId]);
-
   return (
     <EditCommentContainer>
-      {isAuthor && !edit ? (
+      {!edit ? (
         <ActionButtons>
           <EditButton onClick={() => setEdit(true)}>
             <svg
@@ -86,7 +71,7 @@ const EditDeleteComment = ({ comment, postId }) => {
             <span>Supprimer</span>
           </DeleteButton>
         </ActionButtons>
-      ) : isAuthor && edit ? (
+      ) : (
         <EditForm onSubmit={handleEdit}>
           <EditInput
             type="text"
@@ -101,7 +86,7 @@ const EditDeleteComment = ({ comment, postId }) => {
             <SubmitButton type="submit">Valider</SubmitButton>
           </ButtonGroup>
         </EditForm>
-      ) : null}
+      )}
     </EditCommentContainer>
   );
 };

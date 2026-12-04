@@ -8,7 +8,7 @@ import Form from '../components/Form';
 const Home = () => {
   return (
     <div className="home-containerHome">
-      <img src={Image} alt="Image Headder" className="image-class" />
+      <img src={Image} alt="Barrode" className="image-class" />
       <Cobe />
       <Form />
     </div>

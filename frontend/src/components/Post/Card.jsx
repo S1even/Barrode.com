@@ -1,265 +1,181 @@
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
-import { dateParser, isEmpty } from "../Utils";
+import styled from "styled-components";
+import { avatarOf, clickable, dateParser, formatDistance } from "../Utils";
 import FollowHandler from "../Profil/FollowHandler";
-import { updatePost, likePost, unlikePost } from "../../actions/post.actions";
+import { editPost, toggleLike } from "../../store/postsSlice";
+import { selectCurrentUser } from "../../store/sessionSlice";
 import DeleteCard from "./DeleteCard";
 import CardComments from "./CardComments";
-import styled from "styled-components";
 import MapViewer from "../MapViewer";
 
-// Fonction utilitaire pour normaliser les IDs
-const normalizeId = (id) => {
-  if (!id) return "";
-  if (typeof id === 'object') {
-    if (id._id) return id._id.toString();
-    if (id.id) return id.id.toString();
-    for (const key in id) {
-      if (key.toLowerCase().includes('id') && typeof id[key] === 'string') {
-        return id[key];
-      }
-    }
-  }
-  return id.toString();
-};
-
+/** Un post du fil : auteur, message, photo, tracé, likes et commentaires. */
 const Card = ({ post }) => {
-  const [isLoading, setIsLoading] = useState(true);
   const [isUpdated, setIsUpdated] = useState(false);
-  const [textUpdate, setTextUpdate] = useState(null);
+  const [textUpdate, setTextUpdate] = useState(post.message);
   const [showComments, setShowComments] = useState(false);
   const [showMap, setShowMap] = useState(false);
-  const [liked, setLiked] = useState(false);
+  const [error, setError] = useState("");
 
-  const usersData = useSelector((state) => state.usersReducer);
-  const userData = useSelector((state) => state.userReducer.user);
+  const currentUser = useSelector(selectCurrentUser);
   const dispatch = useDispatch();
-  
-  // Normaliser l'ID utilisateur depuis Redux
-  const uid = userData ? (
-    userData._id ? normalizeId(userData._id) : 
-    (userData.googleId ? userData.googleId : "")
-  ) : "";
 
-  useEffect(() => {
-    if (!isEmpty(usersData[0])) setIsLoading(false);
-  }, [usersData]);
+  const isMine = post.author.id === currentUser?.id;
+  const hasTrace = post.path?.length > 0;
 
-  useEffect(() => {
-    if (post.likers && Array.isArray(post.likers)) {
-      // Normaliser chaque ID de liker pour la comparaison
-      const isLiked = post.likers.some(likerId => normalizeId(likerId) === uid);
-      setLiked(isLiked);
-    }
-  }, [uid, post.likers]);
-
-  const updateItem = () => {
-    if (textUpdate) {
-      dispatch(updatePost(normalizeId(post._id), textUpdate));
+  const updateItem = async () => {
+    setError("");
+    if (textUpdate.trim() && textUpdate !== post.message) {
+      try {
+        await dispatch(editPost({ postId: post.id, message: textUpdate })).unwrap();
+      } catch (message) {
+        setError(message);
+        return;
+      }
     }
     setIsUpdated(false);
   };
 
-  useEffect(() => {
-
-    if (uid === "" && userData) {
-      console.log("Structure complète de userData:", JSON.stringify(userData, null, 2));
-    }
-  }, [userData, uid]);
-
-  const handleLike = (e) => {
-    e.preventDefault();
-    e.stopPropagation(); // Empêche la propagation de l'événement
-    
-    // Normaliser l'ID du post
-    const postId = normalizeId(post._id);
-
-    if (!uid) {
-      return;
-    }
-    
-    console.log("Like clicked - Debug:", { 
-      uid, 
-      postId, 
-      likers: post.likers 
-    });
-  
-    if (!uid || !postId) {
-      return;
-    }
-  
-    if (liked) {
-      dispatch(unlikePost(postId, uid))
-        .then(() => console.log("Unlike action completed"))
-        .catch(err => console.error("Unlike error:", err));
-    } else {
-      dispatch(likePost(postId, uid))
+  const handleLike = async () => {
+    setError("");
+    try {
+      await dispatch(toggleLike(post)).unwrap();
+    } catch (message) {
+      setError(message);
     }
   };
-  
-  // Normaliser l'ID du créateur du post
-  const posterId = normalizeId(post.posterId?._id || post.posterId);
-  
-  return (
-    <StyledCard key={normalizeId(post._id)}>
-      {isLoading ? (
-        <i className="fas fa-spinner fa-spin"></i>
-      ) : (
-        <>
-          <CardContent>
-            <div className="card-left">
-              <img
-                src={
-                  !isEmpty(usersData[0]) &&
-                  usersData.find(user => 
-                    normalizeId(user._id) === posterId
-                  )?.picture
-                }
-                alt="poster-pic"
-              />
-            </div>
-            <div className="card-right">
-              <div className="card-header">
-                <div className="pseudo">
-                  <h3>
-                    {!isEmpty(usersData[0]) && (() => {
-                      const postUser = usersData.find(user => 
-                        normalizeId(user._id) === posterId
-                      );
-                      
-                      if (!postUser) return "Utilisateur inconnu";
-                      
-                      // Afficher le pseudo ou le name (pour Google)
-                      return postUser.pseudo || postUser.name;
-                    })()}
-                  </h3>
-                  {posterId !== uid && (
-                    <FollowHandler idToFollow={posterId} type={"card"} />
-                  )}
-                </div>
-                <span>{dateParser(post.createdAt)}</span>
-              </div>
-    
-              {!isUpdated ? (
-                <p>{post.message}</p>
-              ) : (
-                <div className="update-post">
-                  <textarea
-                    defaultValue={post.message}
-                    onChange={(e) => setTextUpdate(e.target.value)}
-                  />
-                  <div className="button-container">
-                    <button className="btn" onClick={updateItem}>
-                      Valider modification
-                    </button>
-                  </div>
-                </div>
-              )}
 
-              {post.picture && (
-                <img src={post.picture} alt="card-pic" className="card-pic" />
-              )}
-              {post.video && (
-                <iframe
-                  width="500"
-                  height="300"
-                  src={post.video}
-                  frameBorder="0"
-                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                  allowFullScreen
-                  title={normalizeId(post._id)}
-                ></iframe>
-              )}
-              
-              {uid === posterId && (
-                <div className="button-container">
-                  <div onClick={() => setIsUpdated(!isUpdated)}>
-                    <svg
-                      xmlns="http://www.w3.org/2000/svg"
-                      width="20"
-                      height="20"
-                      viewBox="0 0 24 24"
-                      strokeWidth="1.5"
-                      stroke="#2c3e50"
-                      fill="none"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    >
-                      <path stroke="none" d="M0 0h24v24H0z" fill="none" />
-                      <path d="M9 7h-3a2 2 0 0 0 -2 2v9a2 2 0 0 0 2 2h9a2 2 0 0 0 2 -2v-3" />
-                      <path d="M9 15h3l8.5 -8.5a1.5 1.5 0 0 0 -3 -3l-8.5 8.5v3" />
-                      <line x1="16" y1="5" x2="19" y2="8" />
-                    </svg>
-                  </div>
-                  <DeleteCard id={normalizeId(post._id)} />
-                </div>
-              )}
-              <CardFooter>
-                <div
-                  className="comment-icon"
-                  onClick={() => setShowComments(!showComments)}
-                >
-                  <svg
-                    xmlns="http://www.w3.org/2000/svg"
-                    width="20"
-                    height="20"
-                    viewBox="0 0 24 24"
-                    strokeWidth="1.5"
-                    stroke="#2c3e50"
-                    fill="none"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  >
-                    <path stroke="none" d="M0 0h24v24H0z" fill="none" />
-                    <path d="M4 21v-13a3 3 0 0 1 3 -3h10a3 3 0 0 1 3 3v6a3 3 0 0 1 -3 3h-9l-4 4" />
-                    <line x1="8" y1="9" x2="16" y2="9" />
-                    <line x1="8" y1="13" x2="14" y2="13" />
-                  </svg>
-                  <span>{post.comments ? post.comments.length : 0}</span>
-                </div>
-                
-                <div className="like-icon" onClick={handleLike}>
-                  <HeartIcon className={liked ? "liked" : "not-liked"}>
-                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
-                      <path d="M12,21.35L10.55,20.03C5.4,15.36 2,12.27 2,8.5C2,5.41 4.42,3 7.5,3C9.24,3 10.91,3.81 12,5.08C13.09,3.81 14.76,3 16.5,3C19.58,3 22,5.41 22,8.5C22,12.27 18.6,15.36 13.45,20.03L12,21.35Z" />
-                    </svg>
-                  </HeartIcon>
-                  <span>{post.likers ? post.likers.length : 0}</span>
-                </div> 
-              </CardFooter>
-              
-              <MapButton
-                onClick={() => setShowMap(true)}
-                title="Voir le tracé"
-              >
+  return (
+    <StyledCard>
+      <CardContent>
+        <div className="card-left">
+          <img src={avatarOf(post.author)} alt={`Avatar de ${post.author.pseudo}`} />
+        </div>
+        <div className="card-right">
+          <div className="card-header">
+            <div className="pseudo">
+              <h3>{post.author.pseudo}</h3>
+              <FollowHandler userId={post.author.id} />
+            </div>
+            <span>{dateParser(post.createdAt)}</span>
+          </div>
+
+          {!isUpdated ? (
+            <p>{post.message}</p>
+          ) : (
+            <div className="update-post">
+              <textarea
+                aria-label="Modifier le message"
+                value={textUpdate}
+                onChange={(e) => setTextUpdate(e.target.value)}
+              />
+              <div className="button-container">
+                <button className="btn" onClick={updateItem}>
+                  Valider modification
+                </button>
+              </div>
+            </div>
+          )}
+
+          {post.pictureUrl && <img src={post.pictureUrl} alt="Illustration du post" className="card-pic" />}
+
+          {isMine && (
+            <div className="button-container">
+              <div {...clickable(() => setIsUpdated(!isUpdated))} aria-label="Modifier le post">
                 <svg
                   xmlns="http://www.w3.org/2000/svg"
                   width="20"
                   height="20"
-                  fill="none"
-                  stroke="#2c3e50"
-                  strokeWidth="1.5"
                   viewBox="0 0 24 24"
+                  strokeWidth="1.5"
+                  stroke="#2c3e50"
+                  fill="none"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
                 >
-                  <path d="M9 2L15 6L9 10L3 6L9 2Z" />
-                  <path d="M15 6V18L9 22V10" />
+                  <path stroke="none" d="M0 0h24v24H0z" fill="none" />
+                  <path d="M9 7h-3a2 2 0 0 0 -2 2v9a2 2 0 0 0 2 2h9a2 2 0 0 0 2 -2v-3" />
+                  <path d="M9 15h3l8.5 -8.5a1.5 1.5 0 0 0 -3 -3l-8.5 8.5v3" />
+                  <line x1="16" y1="5" x2="19" y2="8" />
                 </svg>
-                <span>Voir le tracé</span>
-              </MapButton>
+              </div>
+              <DeleteCard id={post.id} />
             </div>
-          </CardContent>
-
-          {showComments && (
-            <CommentsSection>
-              <CardComments post={post} />
-            </CommentsSection>
           )}
 
-          {showMap && (
-            <MapViewer path={post.path} onClose={() => setShowMap(false)} />
+          <CardFooter>
+            <div
+              className="comment-icon"
+              {...clickable(() => setShowComments(!showComments))}
+              aria-label="Afficher les commentaires"
+              aria-expanded={showComments}
+            >
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="20"
+                height="20"
+                viewBox="0 0 24 24"
+                strokeWidth="1.5"
+                stroke="#2c3e50"
+                fill="none"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <path stroke="none" d="M0 0h24v24H0z" fill="none" />
+                <path d="M4 21v-13a3 3 0 0 1 3 -3h10a3 3 0 0 1 3 3v6a3 3 0 0 1 -3 3h-9l-4 4" />
+                <line x1="8" y1="9" x2="16" y2="9" />
+                <line x1="8" y1="13" x2="14" y2="13" />
+              </svg>
+              <span>{post.commentsCount}</span>
+            </div>
+
+            <div
+              className="like-icon"
+              {...clickable(handleLike)}
+              aria-label={post.likedByMe ? "Retirer mon like" : "Aimer ce post"}
+              aria-pressed={post.likedByMe}
+            >
+              <HeartIcon className={post.likedByMe ? "liked" : "not-liked"}>
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+                  <path d="M12,21.35L10.55,20.03C5.4,15.36 2,12.27 2,8.5C2,5.41 4.42,3 7.5,3C9.24,3 10.91,3.81 12,5.08C13.09,3.81 14.76,3 16.5,3C19.58,3 22,5.41 22,8.5C22,12.27 18.6,15.36 13.45,20.03L12,21.35Z" />
+                </svg>
+              </HeartIcon>
+              <span>{post.likesCount}</span>
+            </div>
+          </CardFooter>
+
+          {error && <ErrorText role="alert">{error}</ErrorText>}
+
+          {hasTrace && (
+            <MapButton onClick={() => setShowMap(true)} title="Voir le tracé">
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="20"
+                height="20"
+                fill="none"
+                stroke="#2c3e50"
+                strokeWidth="1.5"
+                viewBox="0 0 24 24"
+              >
+                <path d="M9 2L15 6L9 10L3 6L9 2Z" />
+                <path d="M15 6V18L9 22V10" />
+              </svg>
+              <span>
+                Voir le tracé
+                {post.totalDistance > 0 && ` (${formatDistance(post.totalDistance)})`}
+              </span>
+            </MapButton>
           )}
-        </>
+        </div>
+      </CardContent>
+
+      {showComments && (
+        <CommentsSection>
+          <CardComments post={post} />
+        </CommentsSection>
       )}
+
+      {showMap && <MapViewer path={post.path} onClose={() => setShowMap(false)} />}
     </StyledCard>
   );
 };
@@ -471,4 +387,9 @@ const HeartIcon = styled.div`
     width: 100%;
     height: 100%;
   }
+`;
+
+const ErrorText = styled.p`
+  color: #c62828;
+  font-size: 0.85rem;
 `;

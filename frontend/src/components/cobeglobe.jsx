@@ -46,9 +46,14 @@ export function Cobe() {
       },
     });
 
-    setTimeout(() => (canvasRef.current.style.opacity = "1"), 500);
+    // Apparition en fondu. Le minuteur est annulé si l'on quitte la page avant
+    // (sinon il modifierait un canvas qui n'existe plus).
+    const fadeIn = setTimeout(() => {
+      if (canvasRef.current) canvasRef.current.style.opacity = "1";
+    }, 500);
 
     return () => {
+      clearTimeout(fadeIn);
       globe.destroy();
       window.removeEventListener("resize", onResize);
       window.removeEventListener("resize", checkScreen);

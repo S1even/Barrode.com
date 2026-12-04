@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import styled from 'styled-components';
 import { useNavigate } from 'react-router-dom';
 import { useDispatch } from 'react-redux';
-import { logoutUser } from '../actions/user.actions';
+import { logout } from '../store/sessionSlice';
 import Image from '../styles/assets/img/BanniereBarrode.png';
 
 const Navbar = () => {
@@ -26,7 +26,7 @@ const Navbar = () => {
   }, []);
 
   const handleLogout = async () => {
-    await dispatch(logoutUser()); 
+    await dispatch(logout());
     navigate('/login');
   };
   const handleNavigation = (path) => {
@@ -35,7 +35,7 @@ const Navbar = () => {
   };
   
   return (
-    <StyledNavbar scrolled={scrolled}>
+    <StyledNavbar $scrolled={scrolled}>
       <div className={`navbar ${scrolled ? 'scrolled' : ''}`}>
         <div className="navbar-logo" onClick={() => handleNavigation('/feed')}>
         <img src={Image} alt="Logo de l'application" className="logo-image" />
@@ -98,8 +98,8 @@ const StyledNavbar = styled.nav`
     display: flex;
     justify-content: space-between;
     align-items: center;
-    background-color: ${props => props.scrolled ? 'rgba(255, 255, 255, 0.95)' : 'transparent'};
-    color: ${props => props.scrolled ? '#333' : '#444'};
+    background-color: ${props => props.$scrolled ? 'rgba(255, 255, 255, 0.95)' : 'transparent'};
+    color: ${props => props.$scrolled ? '#333' : '#444'};
     position: fixed;
     top: 0;
     width: 100%;
@@ -107,8 +107,8 @@ const StyledNavbar = styled.nav`
     padding: 0 5%;
     height: 70px;
     transition: all 0.3s ease;
-    box-shadow: ${props => props.scrolled ? '0 2px 10px rgba(0, 0, 0, 0.1)' : 'none'};
-    backdrop-filter: ${props => props.scrolled ? 'blur(10px)' : 'none'};
+    box-shadow: ${props => props.$scrolled ? '0 2px 10px rgba(0, 0, 0, 0.1)' : 'none'};
+    backdrop-filter: ${props => props.$scrolled ? 'blur(10px)' : 'none'};
   }
 
   .navbar-logo {

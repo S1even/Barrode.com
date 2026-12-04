@@ -1,29 +1,19 @@
 import React from "react";
 import { createRoot } from "react-dom/client";
-import App from "./App";
 import { Provider } from "react-redux";
-import { configureStore } from "@reduxjs/toolkit";
-import { thunk } from "redux-thunk";
-import rootReducer from "./reducers";
-import { getUsers } from "./actions/user.actions";
-import { getPosts } from "./actions/post.actions";
 import { BrowserRouter } from "react-router-dom";
-import { checkUserLoggedIn } from "./actions/user.actions";
-import 'leaflet/dist/leaflet.css';
+import "leaflet/dist/leaflet.css";
+import App from "./App";
+import { createStore } from "./store";
+import { restoreSession } from "./store/sessionSlice";
 
+const store = createStore();
 
-const store = configureStore({
-  reducer: rootReducer,
-  middleware: (getDefaultMiddleware) => getDefaultMiddleware().concat(thunk),
-});
+// Au chargement : si le navigateur a encore un cookie de session valide,
+// l'utilisateur est reconnecté sans retaper son mot de passe.
+store.dispatch(restoreSession());
 
-store.dispatch(getUsers());
-store.dispatch(checkUserLoggedIn());
-store.dispatch(getPosts());
-
-const container = document.getElementById("root");
-const root = createRoot(container);
-root.render(
+createRoot(document.getElementById("root")).render(
   <React.StrictMode>
     <BrowserRouter>
       <Provider store={store}>

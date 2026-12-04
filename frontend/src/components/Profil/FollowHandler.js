@@ -1,74 +1,47 @@
-import React, { useEffect, useState } from "react";
+import React from "react";
 import { useDispatch, useSelector } from "react-redux";
-import { followUser, unfollowUser } from "../../actions/user.actions";
+import styled from "styled-components";
+import {
+  followUser,
+  selectCurrentUser,
+  selectIsFollowing,
+  unfollowUser,
+} from "../../store/sessionSlice";
 
-const FollowHandler = ({ idToFollow, type }) => {
-  const [isFollowed, setIsFollowed] = useState(false);
-  const userData = useSelector((state) => state.userReducer);
+/**
+ * Bouton « Suivre » / « Abonné » à côté d'un utilisateur.
+ * Rien n'est affiché pour son propre compte.
+ */
+const FollowHandler = ({ userId }) => {
+  const currentUser = useSelector(selectCurrentUser);
+  const isFollowed = useSelector(selectIsFollowing(userId));
   const dispatch = useDispatch();
 
-  const currentUserId = userData._id || (userData.user && userData.user._id);
-  
-  const idToFollowString = typeof idToFollow === 'object' ? idToFollow._id : idToFollow;
+  if (!userId || userId === currentUser?.id) return null;
 
-  const isOwnProfile = currentUserId === idToFollowString;
-
-  const handleFollow = () => {
-    if (!idToFollowString || !currentUserId) {
-      console.log("ID manquant:", { idToFollowString, currentUserId });
-      return;
-    }
-
-    dispatch(followUser(currentUserId, idToFollowString))
-      .then(() => {
-        setIsFollowed(true);
-      })
-      .catch(err => {
-        console.error("Erreur lors du suivi:", err);
-      });
-  };
-
-  const handleUnfollow = () => {
-    if (!idToFollowString || !currentUserId) {
-      console.log("ID manquant:", { idToFollowString, currentUserId });
-      return;
-    }
-
-    dispatch(unfollowUser(currentUserId, idToFollowString))
-      .then(() => {
-        setIsFollowed(false);
-      })
-      .catch(err => {
-        console.error("Erreur lors du désabonnement:", err);
-      });
-  };
-
-  useEffect(() => {
-    const following = userData.following || (userData.user && userData.user.following) || [];
-    if (idToFollowString && following.includes(idToFollowString)) {
-      setIsFollowed(true);
-    } else {
-      setIsFollowed(false);
-    }
-  }, [userData, idToFollowString]);
-
-  if (isOwnProfile || !idToFollowString) return null;
-
-  return (
-    <>
-      {isFollowed ? (
-        <span onClick={handleUnfollow}>
-          {type === "suggestion" && <button className="unfollow-btn">Abonné</button>}
-          {type === "card" && <button className="unfollow-btn">Abonné</button>}
-        </span>
-      ) : (
-        <span onClick={handleFollow}>
-          {type === "suggestion" && <button className="follow-btn">Suivre</button>}
-          {type === "card" && <button className="follow-btn">Suivre</button>}
-        </span>
-      )}
-    </>
+  return isFollowed ? (
+    <FollowButton className="followed" onClick={() => dispatch(unfollowUser(userId))}>
+      Abonné
+    </FollowButton>
+  ) : (
+    <FollowButton onClick={() => dispatch(followUser(userId))}>Suivre</FollowButton>
   );
 };
 
 export default FollowHandler;
+
+const FollowButton = styled.button`
+  border-radius: 10px;
+  padding: 3px 10px;
+  font-size: 0.8rem;
+  cursor: pointer;
+  background: #00bfff;
+  color: #fff;
+  border: 1px solid #00bfff;
+  white-space: nowrap;
+
+  &.followed {
+    background: transparent;
+    color: #00bfff;
+  }
+`;

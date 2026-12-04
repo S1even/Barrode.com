@@ -63,3 +63,23 @@ html, body, #root {
     display: block;
   }
 }
+/* Colonne de droite (tendances + suggestions) du fil et de la page Tendances */
+.right-side {
+  flex: 1;
+  max-width: 340px;
+  height: 100vh;
+  overflow-y: auto;
+  padding: 100px 24px 24px 0;
+}
+
+.right-side-container {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+}
+
+@media (max-width: 1024px) {
+  .right-side {
+    display: none;
+  }
+}

@@ -1,82 +1,87 @@
-import React, { useState, useEffect } from "react";
+import React, { useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
-import { updateBio } from "../../actions/user.actions";
-import { dateParser } from "../Utils";
+import { selectCurrentUser, updateBio } from "../../store/sessionSlice";
+import * as usersApi from "../../api/users.api";
+import { avatarOf, dateParser, DEFAULT_AVATAR } from "../Utils";
 import FollowHandler from "./FollowHandler";
 import UploadImg from "./UploadImg";
 
-// Fonction utilitaire pour normaliser les IDs - ajoutée ici comme dans Card.jsx
-const normalizeId = (id) => {
-  if (!id) return "";
-  return typeof id === 'object' && id._id ? id._id.toString() : id.toString();
-};
+/** Fenêtre listant mes abonnements ou mes abonnés. */
+const FollowListPopup = ({ title, users, onClose }) => (
+  <div className="popup-profil-container">
+    <div className="modal" role="dialog" aria-label={title}>
+      <h3>{title}</h3>
+      <button type="button" className="cross" aria-label="Fermer" onClick={onClose}>
+        &#10005;
+      </button>
+      {users === null && <p>Chargement...</p>}
+      {users?.length === 0 && <p>Personne pour le moment</p>}
+      <ul>
+        {users?.map((user) => (
+          <li key={user.id}>
+            <img
+              src={avatarOf(user)}
+              alt={`Avatar de ${user.pseudo}`}
+              onError={(e) => {
+                e.target.src = DEFAULT_AVATAR;
+              }}
+            />
+            <h4>{user.pseudo}</h4>
+            <div className="follow-handler">
+              <FollowHandler userId={user.id} />
+            </div>
+          </li>
+        ))}
+      </ul>
+    </div>
+  </div>
+);
 
+/** Page de profil de l'utilisateur connecté : photo, bio, abonnements et abonnés. */
 const UpdateProfil = () => {
-  const [bio, setBio] = useState("");
+  const userData = useSelector(selectCurrentUser);
+  const [bio, setBio] = useState(userData.bio || "");
   const [updateForm, setUpdateForm] = useState(false);
-  const [followingPopup, setFollowingPopup] = useState(false);
-  const [followersPopup, setFollowersPopup] = useState(false);
-
+  const [error, setError] = useState("");
+  // Liste affichée dans la fenêtre : { title, users } (users = null pendant le chargement).
+  const [popup, setPopup] = useState(null);
   const dispatch = useDispatch();
-  
-  const userData = useSelector((state) => state.userReducer.user);
-  const users = useSelector((state) => state.userReducer.users);
-  const error = useSelector((state) => state.userReducer.error);
 
-  const defaultProfileImage = "/img/random-user.png";
-
-  // Normaliser l'ID utilisateur
-  const userId = userData ? normalizeId(userData._id) : "";
-
-  useEffect(() => {
-    if (userData?.bio) {
-      setBio(userData.bio);
-    }
-  }, [userData?.bio]);
-
-  useEffect(() => {
-    console.log("userData dans UpdateProfil:", userData);
-    console.log("ID normalisé:", userId);
-  }, [userData, userId]);
-
-  const handleUpdate = () => {
-    if (userId && bio !== userData?.bio) {
-      console.log("Mise à jour de la bio pour l'utilisateur:", userId);
-      dispatch(updateBio(userId, bio));
+  const handleUpdate = async () => {
+    setError("");
+    try {
+      await dispatch(updateBio(bio)).unwrap();
       setUpdateForm(false);
-    } else {
-      console.error("Impossible de mettre à jour la bio. ID manquant ou bio inchangée.");
+    } catch (message) {
+      setError(message);
     }
   };
 
-  if (!userData) {
-    return <div className="profil-container">Chargement du profil...</div>;
-  }
+  const openList = async (title, loadList) => {
+    setPopup({ title, users: null });
+    try {
+      const page = await loadList(userData.id);
+      setPopup({ title, users: page.items });
+    } catch {
+      setPopup({ title, users: [] });
+    }
+  };
 
   return (
     <div className="profil-container">
-      <h1>Profil de {userData.pseudo || userData.name || "l'utilisateur"}</h1>
+      <h1>Profil de {userData.pseudo}</h1>
       <div className="update-container">
         <div className="left-part">
           <h3>Photo de profil</h3>
-          {userData.picture ? (
-            <img 
-              src={userData.picture} 
-              alt="user-pic" 
-              className="profile-picture"
-              onError={(e) => {
-                console.log("Erreur de chargement d'image, utilisation de l'image par défaut");
-                e.target.src = defaultProfileImage;
-              }}
-              referrerPolicy="no-referrer"
-            />
-          ) : (
-            <img 
-              src={defaultProfileImage} 
-              alt="default-user-pic" 
-              className="profile-picture"
-            />
-          )}
+          <img
+            src={avatarOf(userData)}
+            alt="Mon avatar"
+            className="profile-picture"
+            onError={(e) => {
+              e.target.src = DEFAULT_AVATAR;
+            }}
+            referrerPolicy="no-referrer"
+          />
           <UploadImg />
         </div>
         <div className="right-part">
@@ -84,129 +89,46 @@ const UpdateProfil = () => {
             <h3>Bio</h3>
             {!updateForm ? (
               <>
-                <p onClick={() => setUpdateForm(true)}>
-                  {userData.bio || "Aucune bio pour le moment"}
-                </p>
-                <button 
-                  onClick={() => setUpdateForm(true)}
-                  className="button update-btn"
-                >
+                <p onClick={() => setUpdateForm(true)}>{userData.bio || "Aucune bio pour le moment"}</p>
+                <button onClick={() => setUpdateForm(true)} className="button update-btn">
                   Modifier bio
                 </button>
               </>
             ) : (
               <>
                 <textarea
+                  aria-label="Ma bio"
+                  maxLength={500}
                   value={bio}
                   onChange={(e) => setBio(e.target.value)}
                   className="bio-textarea"
                 />
-                <button 
-                  onClick={handleUpdate}
-                  className="button validate-btn"
-                >
+                <button onClick={handleUpdate} className="button validate-btn">
                   Valider modifications
                 </button>
               </>
             )}
+            {error && (
+              <p className="error" role="alert">
+                {error}
+              </p>
+            )}
           </div>
           <div className="user-info">
-            <h4>Membre depuis le : {userData.createdAt && dateParser(userData.createdAt)}</h4>
+            <h4>Membre depuis le : {dateParser(userData.createdAt)}</h4>
             <div className="user-follow">
-              <h5 onClick={() => setFollowingPopup(true)}>
-                Abonnements : {userData.following?.length || 0}
+              <h5 onClick={() => openList("Abonnements", usersApi.listFollowing)}>
+                Abonnements : {userData.stats.followingCount}
               </h5>
-              <h5 onClick={() => setFollowersPopup(true)}>
-                Abonnés : {userData.followers?.length || 0}
+              <h5 onClick={() => openList("Abonnés", usersApi.listFollowers)}>
+                Abonnés : {userData.stats.followersCount}
               </h5>
             </div>
           </div>
         </div>
       </div>
 
-      {followingPopup && (
-        <div className="popup-profil-container">
-          <div className="modal">
-            <h3>Abonnements</h3>
-            <span 
-              className="cross" 
-              onClick={() => setFollowingPopup(false)}
-            >
-              &#10005;
-            </span>
-            <ul>
-              {users?.map((followedUser) => {
-                // Normaliser les IDs pour les comparaisons
-                const followedUserId = normalizeId(followedUser._id);
-                // Vérifier si l'ID de l'utilisateur suivi est dans le tableau following
-                const isFollowed = userData.following?.some(id => normalizeId(id) === followedUserId);
-                
-                if (isFollowed) {
-                  return (
-                    <li key={followedUserId}>
-                      <img 
-                        src={followedUser.picture || defaultProfileImage} 
-                        alt="user-pic" 
-                        onError={(e) => { e.target.src = defaultProfileImage; }}
-                      />
-                      <h4>{followedUser.pseudo || followedUser.name}</h4>
-                      <div className="follow-handler">
-                        <FollowHandler 
-                          idToFollow={followedUserId} 
-                          type="suggestion" 
-                        />
-                      </div>
-                    </li>
-                  );
-                }
-                return null;
-              })}
-            </ul>
-          </div>
-        </div>
-      )}
-
-      {followersPopup && (
-        <div className="popup-profil-container">
-          <div className="modal">
-            <h3>Abonnés</h3>
-            <span 
-              className="cross" 
-              onClick={() => setFollowersPopup(false)}
-            >
-              &#10005;
-            </span>
-            <ul>
-              {users?.map((follower) => {
-                // Normaliser les IDs pour les comparaisons
-                const followerId = normalizeId(follower._id);
-                // Vérifier si l'ID du follower est dans le tableau followers
-                const isFollower = userData.followers?.some(id => normalizeId(id) === followerId);
-                
-                if (isFollower) {
-                  return (
-                    <li key={followerId}>
-                      <img 
-                        src={follower.picture || defaultProfileImage} 
-                        alt="user-pic"
-                        onError={(e) => { e.target.src = defaultProfileImage; }}
-                      />
-                      <h4>{follower.pseudo || follower.name}</h4>
-                      <div className="follow-handler">
-                        <FollowHandler 
-                          idToFollow={followerId} 
-                          type="suggestion" 
-                        />
-                      </div>
-                    </li>
-                  );
-                }
-                return null;
-              })}
-            </ul>
-          </div>
-        </div>
-      )}
+      {popup && <FollowListPopup title={popup.title} users={popup.users} onClose={() => setPopup(null)} />}
     </div>
   );
 };

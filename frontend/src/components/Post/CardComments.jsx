@@ -1,84 +1,71 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
-import { addComment } from "../../actions/post.actions";
-import FollowHandler from "../Profil/FollowHandler";
-import { isEmpty, timestampParser } from "../Utils";
-import EditDeleteComment from "./EditDeleteComment";
 import styled from "styled-components";
+import { addComment, loadComments, selectComments } from "../../store/postsSlice";
+import { selectCurrentUser } from "../../store/sessionSlice";
+import FollowHandler from "../Profil/FollowHandler";
+import { avatarOf, dateParser } from "../Utils";
+import EditDeleteComment from "./EditDeleteComment";
 
+/** Commentaires d'un post : chargés à l'ouverture, puis formulaire d'ajout. */
 const CardComments = ({ post }) => {
   const [text, setText] = useState("");
-  const usersData = useSelector((state) => state.usersReducer);
-  const userData = useSelector((state) => state.userReducer.user);
+  const [error, setError] = useState("");
+  const comments = useSelector(selectComments(post.id));
+  const currentUser = useSelector(selectCurrentUser);
   const dispatch = useDispatch();
 
-  const handleComment = (e) => {
+  useEffect(() => {
+    dispatch(loadComments(post.id));
+  }, [dispatch, post.id]);
+
+  const handleComment = async (e) => {
     e.preventDefault();
-  
-    if (text) {
-      if (userData && userData._id) {
-        dispatch(addComment(post._id, userData._id, text, userData.pseudo || userData.name))
-          .then(() => {
-            setText('');
-          });
-      } else {
-        console.error("Erreur: Données utilisateur non disponibles");
-      }
+    if (!text.trim()) return;
+
+    setError("");
+    try {
+      await dispatch(addComment({ postId: post.id, text })).unwrap();
+      setText("");
+    } catch (message) {
+      setError(message);
     }
   };
 
   return (
     <CommentsContainer>
-      {post.comments && post.comments.map((comment) => {
-        return (
-          <CommentItem
-            className={
-              comment.commenterId === userData?._id
-                ? "client"
-                : ""
-            }
-            key={comment._id}
-          >
-            <CommentHeader>
-              <UserInfo>
-                <img
-                  src={
-                    !isEmpty(usersData[0]) &&
-                    usersData
-                      .filter((user) => user._id === comment.commenterId)
-                      .map((user) => user.picture)[0]
-                  }
-                  alt="commenter-pic"
-                />
-                <h3>{comment.commenterPseudo}</h3>
-                {userData && comment.commenterId !== userData._id && (
-                  <FollowHandler
-                    idToFollow={comment.commenterId}
-                    type={"card"}
-                  />
-                )}
-              </UserInfo>  
-              <TimeStamp>{timestampParser(comment.timestamp)}</TimeStamp>
-            </CommentHeader>
-            
-            <CommentText>{comment.text}</CommentText>
-            
-            <EditDeleteComment comment={comment} postId={post._id} />
-          </CommentItem>
-        );
-      })}
-      {userData && userData._id && (
-        <CommentForm onSubmit={handleComment}>
-          <CommentInput
-            type="text"
-            name="text"
-            onChange={(e) => setText(e.target.value)}
-            value={text}
-            placeholder="Laisser un commentaire"
-          />
-          <CommentSubmit type="submit" value="Envoyer" />
-        </CommentForm>
-      )}
+      {!comments && <p>Chargement des commentaires...</p>}
+      {comments?.map((comment) => (
+        <CommentItem className={comment.author.id === currentUser.id ? "client" : ""} key={comment.id}>
+          <CommentHeader>
+            <UserInfo>
+              <img src={avatarOf(comment.author)} alt={`Avatar de ${comment.author.pseudo}`} />
+              <h3>{comment.author.pseudo}</h3>
+              <FollowHandler userId={comment.author.id} />
+            </UserInfo>
+            <TimeStamp>{dateParser(comment.createdAt)}</TimeStamp>
+          </CommentHeader>
+
+          <CommentText>{comment.text}</CommentText>
+
+          {comment.author.id === currentUser.id && (
+            <EditDeleteComment comment={comment} postId={post.id} />
+          )}
+        </CommentItem>
+      ))}
+
+      <CommentForm onSubmit={handleComment}>
+        <CommentInput
+          type="text"
+          name="text"
+          aria-label="Votre commentaire"
+          onChange={(e) => setText(e.target.value)}
+          value={text}
+          placeholder="Laisser un commentaire"
+        />
+        {error && <ErrorText role="alert">{error}</ErrorText>}
+        <CommentSubmit type="submit" value="Envoyer" />
+      </CommentForm>
     </CommentsContainer>
   );
 };
@@ -178,4 +165,10 @@ const CommentSubmit = styled.input`
   &:hover {
     background-color: #1976d2;
   }
+`;
+
+const ErrorText = styled.p`
+  color: #c62828;
+  font-size: 0.85rem;
+  margin-top: 6px;
 `;

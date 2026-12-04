@@ -1,76 +1,78 @@
 import React, { useState } from 'react';
 import styled from 'styled-components';
 import { useDispatch } from 'react-redux';
-import { loginUser } from '../actions/user.actions';
-import { useNavigate } from 'react-router-dom';
-import ButtonGoogle from './ButtonGoogle';
+import { Link, useNavigate } from 'react-router-dom';
+import { login } from '../store/sessionSlice';
 
+/** Formulaire de connexion (page /login). */
 const Form = () => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [errorMessage, setErrorMessage] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const navigate = useNavigate();
   const dispatch = useDispatch();
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    setErrorMessage('');
+    setIsSubmitting(true);
     try {
-      await dispatch(loginUser(email, password));
-      console.log('Connexion réussie');
+      // unwrap() renvoie le résultat, ou lève l'erreur si la connexion est refusée.
+      await dispatch(login({ email, password })).unwrap();
       navigate('/feed');
-    } catch (error) {
-      console.error('Erreur lors de la connexion :', error);
-      setErrorMessage(error.response?.data?.message || 'Email ou mot de passe incorrect');
+    } catch (message) {
+      setErrorMessage(message);
+      setIsSubmitting(false);
     }
   };
 
   return (
     <StyledWrapper>
       <div className="form-container">
-        <p className="title">S'identifer</p>
-        <form className="form" onSubmit={handleSubmit}>
-          {/* E-mail */}
+        <p className="title">S'identifier</p>
+        <form className="form" onSubmit={handleSubmit} noValidate>
           <div className="input-group">
             <label htmlFor="email">E-mail</label>
             <input
-              type="text"
+              type="email"
               name="email"
               id="email"
+              autoComplete="email"
               placeholder="Entrez votre email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
+              required
             />
           </div>
-          {/* Password */}
           <div className="input-group">
             <label htmlFor="password">Mot de passe</label>
             <input
               type="password"
               name="password"
               id="password"
+              autoComplete="current-password"
               placeholder="Entrez votre mot de passe"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
+              required
             />
           </div>
 
-          <button className="sign" type="submit">
-            Se connecter
+          <button className="sign" type="submit" disabled={isSubmitting}>
+            {isSubmitting ? 'Connexion...' : 'Se connecter'}
           </button>
-          
-          {/* Error message */}
-          {errorMessage && <p className="error-message">{errorMessage}</p>}
+
+          {errorMessage && (
+            <p className="error-message" role="alert">
+              {errorMessage}
+            </p>
+          )}
         </form>
 
-        <div className="social-message">
-          <div className="line" />
-          <p className="message">Ou</p>
-          <div className="line" />
-        </div>
-        <ButtonGoogle />
         <p className="signup">
           Vous ne possédez pas de compte ?
-          <a rel="noopener noreferrer" href="/register" className="link"> Crée un compte</a>
+          <Link to="/register" className="link">Créer un compte</Link>
         </p>
       </div>
     </StyledWrapper>
@@ -82,7 +84,7 @@ const StyledWrapper = styled.div`
     position: absolute;
     bottom: 230px;
     right: 500px;
-    height: 450px;
+    height: 380px; /* sans le bouton Google (ajouté plus tard) */
     width: 380px;
     border-radius: 0.75rem;
     background-color: #f7f7f7;

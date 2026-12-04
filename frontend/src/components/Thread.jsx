@@ -1,66 +1,44 @@
-import React, { useEffect, useState, useCallback } from "react";
+import React, { useEffect } from "react";
 import { useDispatch, useSelector } from "react-redux";
-import { getPosts } from "../actions/post.actions";
-import Card from "./Post/Card";
-import { isEmpty } from "./Utils";
 import InfiniteScroll from "react-infinite-scroll-component";
+import { loadFeed, selectFeed } from "../store/postsSlice";
+import Card from "./Post/Card";
 import '../styles/Thread.css';
 
-const Thread = () => {
+/**
+ * Fil d'actualité avec défilement infini : la page suivante est chargée quand
+ * on arrive en bas de la zone qui défile (identifiant `scrollableTarget`).
+ */
+const Thread = ({ scrollableTarget }) => {
   const dispatch = useDispatch();
-  const posts = useSelector((state) => state.postReducer);
-  const [page, setPage] = useState(1);
-  const [hasMore, setHasMore] = useState(true);
-  const [isLoading, setIsLoading] = useState(false);
+  const { items, hasMore, error } = useSelector(selectFeed);
 
-  const loadPosts = useCallback(async () => {
-    console.log("loadPosts lancé pour page :", page);
-    setIsLoading(true);
-
-    const newPosts = await dispatch(getPosts(page, 5));
-
-    if (!newPosts || newPosts.length < 5) {
-      setHasMore(false);
-    } else {
-      setPage((prevPage) => prevPage + 1);
-    }
-
-    setIsLoading(false);
-  }, [dispatch, page]);
-
+  // À l'arrivée sur la page : on recharge la première page (données fraîches).
   useEffect(() => {
-    loadPosts();
-  }, [loadPosts]);
-
-  useEffect(() => {
-    const handleScroll = () => {
-      const { scrollTop, scrollHeight, clientHeight } = document.documentElement;
-
-      if (scrollTop + clientHeight >= scrollHeight - 100 && hasMore && !isLoading) {
-        console.log("Scroll détecté en bas de page");
-        loadPosts();
-      }
-    };
-
-    window.addEventListener("scroll", handleScroll);
-    return () => window.removeEventListener("scroll", handleScroll);
-  }, [hasMore, isLoading, loadPosts]);
+    dispatch(loadFeed({ reset: true }));
+  }, [dispatch]);
 
   return (
     <div className="thread-container">
-      {!isEmpty(posts) && (
-        <InfiniteScroll
-          dataLength={posts.length}
-          next={loadPosts}
-          hasMore={hasMore}
-          loader={<div className="loading">Chargement...</div>}
-          endMessage={<div className="end-message">Tous les posts sont affichés</div>}
-        >
-          {posts.map((post) => (
-            <Card post={post} key={post._id} />
+      {error && <p className="end-message" role="alert">{error}</p>}
+      <InfiniteScroll
+        dataLength={items.length}
+        next={() => dispatch(loadFeed())}
+        hasMore={hasMore && !error}
+        scrollableTarget={scrollableTarget}
+        loader={<div className="loading">Chargement...</div>}
+        endMessage={
+          <div className="end-message">
+            {items.length > 0 ? "Tous les posts sont affichés" : "Aucun post pour le moment"}
+          </div>
+        }
+      >
+        <ul>
+          {items.map((post) => (
+            <Card post={post} key={post.id} />
           ))}
-        </InfiniteScroll>
-      )}
+        </ul>
+      </InfiniteScroll>
     </div>
   );
 };

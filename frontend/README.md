@@ -1,70 +1,57 @@
-# Getting Started with Create React App
+# Barrode.com — Site web (frontend React)
 
-This project was bootstrapped with [Create React App](https://github.com/facebook/create-react-app).
+Le site partage **la même API** que l'application mobile : le backend du dossier
+`Barrode.com-MobileApp/backend`. Un post publié sur le site apparaît dans l'app, et inversement.
 
-## Available Scripts
+## Lancer le site en local
 
-In the project directory, you can run:
+1. Démarrer l'API (dans `Barrode.com-MobileApp/backend`) : Docker Desktop ouvert, puis `npm run db:up` et `npm run dev`.
+   Dans le `.env` de l'API, `CORS_ORIGINS` doit contenir `http://localhost:3000`.
+2. Dans ce dossier : `npm install` (la première fois), puis `npm start`.
+3. Ouvrir http://localhost:3000.
 
-### `npm start`
+L'adresse de l'API est dans `.env.development` (`REACT_APP_API_BASE_URL=http://localhost:5001`).
+En production, la variable reste vide : le site appelle `/api` sur sa propre adresse et
+`vercel.json` redirige ces appels vers l'API.
 
-Runs the app in the development mode.\
-Open [http://localhost:3000](http://localhost:3000) to view it in your browser.
+## Scripts
 
-The page will reload when you make changes.\
-You may also see any lint errors in the console.
+| Commande | Rôle |
+| --- | --- |
+| `npm start` | Site en développement (rechargement automatique) |
+| `npm test` | Tests (Jest + Testing Library) |
+| `npm run build` | Version optimisée pour la production (dossier `build/`) |
 
-### `npm test`
+## Architecture
 
-Launches the test runner in the interactive watch mode.\
-See the section about [running tests](https://facebook.github.io/create-react-app/docs/running-tests) for more information.
+```
+src/
+├── api/                 Appels à l'API (un fichier par ressource)
+│   ├── client.js        Client axios : jeton en mémoire, renouvellement automatique de la session
+│   ├── auth.api.js      Connexion, inscription, déconnexion
+│   ├── users.api.js     Profil, photo, abonnements, suggestions
+│   ├── posts.api.js     Posts, likes, commentaires, tendances
+│   └── errors.js        Messages d'erreur lisibles
+├── store/               État partagé (Redux Toolkit)
+│   ├── sessionSlice.js  Utilisateur connecté et comptes suivis
+│   └── postsSlice.js    Fil d'actualité, tendances, commentaires
+├── components/          Composants d'interface (RouteGuards = pages protégées)
+├── pages/               Une page par route : /login, /register, /feed, /profil, /trending
+└── styles/              Feuilles de style
+```
 
-### `npm run build`
+Un composant ne parle jamais directement à axios : il déclenche une action du store
+(ex. `dispatch(toggleLike(post))`), qui appelle `api/`, puis met l'état à jour.
 
-Builds the app for production to the `build` folder.\
-It correctly bundles React in production mode and optimizes the build for the best performance.
+## Session et sécurité
 
-The build is minified and the filenames include the hashes.\
-Your app is ready to be deployed!
+- L'**access token** (15 min) est gardé en mémoire, jamais dans `localStorage`.
+- Le **refresh token** est dans un cookie `httpOnly` posé par l'API (en-tête `X-Auth-Mode: cookie`) :
+  le JavaScript ne peut pas le lire, ce qui protège la session contre le vol par XSS.
+- Quand l'access token expire, `api/client.js` le renouvelle une seule fois puis rejoue la requête.
+- Au rechargement de la page, le cookie permet de retrouver la session sans se reconnecter.
 
-See the section about [deployment](https://facebook.github.io/create-react-app/docs/deployment) for more information.
+## Tests
 
-### `npm run eject`
-
-**Note: this is a one-way operation. Once you `eject`, you can't go back!**
-
-If you aren't satisfied with the build tool and configuration choices, you can `eject` at any time. This command will remove the single build dependency from your project.
-
-Instead, it will copy all the configuration files and the transitive dependencies (webpack, Babel, ESLint, etc) right into your project so you have full control over them. All of the commands except `eject` will still work, but they will point to the copied scripts so you can tweak them. At this point you're on your own.
-
-You don't have to ever use `eject`. The curated feature set is suitable for small and middle deployments, and you shouldn't feel obligated to use this feature. However we understand that this tool wouldn't be useful if you couldn't customize it when you are ready for it.
-
-## Learn More
-
-You can learn more in the [Create React App documentation](https://facebook.github.io/create-react-app/docs/getting-started).
-
-To learn React, check out the [React documentation](https://reactjs.org/).
-
-### Code Splitting
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/code-splitting](https://facebook.github.io/create-react-app/docs/code-splitting)
-
-### Analyzing the Bundle Size
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/analyzing-the-bundle-size](https://facebook.github.io/create-react-app/docs/analyzing-the-bundle-size)
-
-### Making a Progressive Web App
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/making-a-progressive-web-app](https://facebook.github.io/create-react-app/docs/making-a-progressive-web-app)
-
-### Advanced Configuration
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/advanced-configuration](https://facebook.github.io/create-react-app/docs/advanced-configuration)
-
-### Deployment
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/deployment](https://facebook.github.io/create-react-app/docs/deployment)
-
-### `npm run build` fails to minify
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/troubleshooting#npm-run-build-fails-to-minify](https://facebook.github.io/create-react-app/docs/troubleshooting#npm-run-build-fails-to-minify)
+`npm test` lance les tests du client HTTP (renouvellement de session), des deux slices Redux
+et du formulaire de connexion.
